@@ -79,6 +79,8 @@ template<class Head, class... Tail> inline void scan(Head& head, Tail&... tail) 
 #define STR(...) str __VA_ARGS__; scan(__VA_ARGS__)
 
 // --- 便利マクロ・関数 ---
+#define Yes cout << "Yes\n"
+#define No cout << "No\n"
 #define ret return 0
 #define nl "\n"
 #define pb push_back

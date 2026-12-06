@@ -184,6 +184,9 @@ template<class... Args> auto SUM(Args... args) { return (args + ...); }
 
 constexpr bool bit(long long i, long long j) { return (i >> j) & 1; }
 
+constexpr ll floor_div(ll a, ll b) { return a / b - ((a ^ b) < 0 && a % b != 0); }
+constexpr ll ceil_div(ll a, ll b) { return a / b + ((a ^ b) >= 0 && a % b != 0); }
+
 constexpr ll ipow(ll b, ll e) { ll r = 1; while (e > 0) { if (e & 1) r = (ll)((__int128)r * b); b = (ll)((__int128)b * b); e >>= 1; } return r; }
 constexpr ll modpow(ll b, ll e, ll m) { b %= m; if (b < 0) b += m; ll r = 1; while (e > 0) { if (e & 1) r = (__int128)r * b % m; b = (__int128)b * b % m; e >>= 1; } return r; }
 constexpr ll modinv(ll b, ll m) { return modpow(b, m - 2, m); }
@@ -197,6 +200,7 @@ template<class T, class... Args> auto LCM(T a, Args... args) { if constexpr (siz
 template<class T>
 struct Compress {
     vector<T> vals;
+    bool has_sentinel = false;
     Compress() = default;
     Compress(vector<T>& v) {
         add(v); build();
@@ -205,12 +209,23 @@ struct Compress {
     void add(const T& x) { vals.pb(x); }
     void add(const vector<T>& v) { for (const auto& x : v) vals.pb(x); }
     void build() {
+        if (has_sentinel) { vals.pop_back(); has_sentinel = false; }
         sort(ALL(vals));
         vals.erase(unique(ALL(vals)), vals.end());
+        if constexpr (is_arithmetic_v<T>) {
+            if (vals.empty() || vals.back() != numeric_limits<T>::max()) {
+                vals.pb(numeric_limits<T>::max());
+                has_sentinel = true;
+            }
+        }
     }
     int operator()(const T& x) const { return lower_bound(ALL(vals), x) - vals.begin(); }
+    bool contains(const T& x) const {
+        int id = (*this)(x);
+        return id < size() && vals[id] == x;
+    }
     const T& operator[](int id) const { return vals[id]; }
-    int size() const { return vals.size(); }
+    int size() const { return (int)vals.size() - (has_sentinel ? 1 : 0); }
 };
 
 template <class T>
@@ -308,7 +323,22 @@ struct TreapVector {
     int size() const { return cnt(root); }
 };
 
-// --- デバッグ (AtCoderコードテスト対応・構造可視化&2次元配列自動整形) ---
+// --- デバッグ (AtCoderコードテスト対応・ネスト構造可視化&2次元配列自動整形) ---
+template<class T> void dmp_val(ostream& os, const T& x);
+template<class T, class U> void dmp_val(ostream& os, const pair<T, U>& p);
+template<class... Args> void dmp_val(ostream& os, const tuple<Args...>& t);
+template<class T> void dmp_val(ostream& os, const set<T>& st);
+template<class T> void dmp_val(ostream& os, const multiset<T>& st);
+template<class T, class H> void dmp_val(ostream& os, const unordered_set<T, H>& st);
+template<class K, class V> void dmp_val(ostream& os, const map<K, V>& mp);
+template<class K, class V, class H> void dmp_val(ostream& os, const unordered_map<K, V, H>& mp);
+template<class T> void dmp_val(ostream& os, const vector<T>& v);
+template<class T> void dmp_val(ostream& os, const deque<T>& v);
+template<class T, size_t N> void dmp_val(ostream& os, const array<T, N>& arr);
+template<class T, class C, class Comp> void dmp_val(ostream& os, priority_queue<T, C, Comp> pq);
+template<class T> void dmp_val(ostream& os, const vector<vector<T>>& v);
+template<class T, size_t N> void dmp_val(ostream& os, const vector<std::array<T, N>>& v);
+
 template<class T> void dmp_val(ostream& os, const T& x) { os << x; }
 template<class T, class U> void dmp_val(ostream& os, const pair<T, U>& p) {
     os << "{"; dmp_val(os, p.first); os << ", "; dmp_val(os, p.second); os << "}";
@@ -359,7 +389,13 @@ template<class T, size_t N> void dmp_val(ostream& os, const vector<std::array<T,
 
 void dmpr(ostream& os, const char*) { os << endl; }
 template<class T, class... A> void dmpr(ostream& os, const char* names, const T& t, const A&... a) {
-    const char* comma = strchr(names, ',');
+    int depth = 0;
+    const char* comma = nullptr;
+    for (const char* p = names; *p; ++p) {
+        if (*p == '(' || *p == '[' || *p == '{') depth++;
+        else if (*p == ')' || *p == ']' || *p == '}') depth--;
+        else if (*p == ',' && depth == 0) { comma = p; break; }
+    }
     if (comma) {
         os.write(names, comma - names) << " = ";
         dmp_val(os, t);

@@ -243,7 +243,6 @@ struct TreapVector {
 };
 
 // --- デバッグ ---
-#ifdef LOCAL
 #define dmp(...) dmpr(cerr, __LINE__, ##__VA_ARGS__)
 #else
 #define dmp(...) void(0)

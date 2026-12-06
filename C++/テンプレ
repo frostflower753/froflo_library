@@ -11,17 +11,16 @@
 // using bigint = boost::multiprecision::cpp_int;
 // using bigfloat = boost::multiprecision::cpp_dec_float_50;
 
-using namespace std; using namespace atcoder;using namespace __gnu_pbds;
+using namespace std; using namespace atcoder; using namespace __gnu_pbds;
 struct FastIO { FastIO() { cin.tie(nullptr); ios::sync_with_stdio(false); cout << fixed << setprecision(15); } } fast_io;
 
 // --- 型定義 ---
 using ll = long long; using ld = long double; using str = string; using ull = unsigned long long;
-template<class T> using vc = vector<T>; template<class T> using vvc = vector<vector<T>>;
 using pll = pair<ll, ll>; using tll = tuple<ll, ll, ll>;
 using mint = modint998244353;
 // using mint = modint1000000007;
 
-// --- ループマクロ (rep, rrep の2種に統一・ステップ数対応) ---
+// --- ループマクロ (Pythonのrange感覚: ステップ対応) ---
 #define OVERLOAD4(_1, _2, _3, _4, NAME, ...) NAME
 #define rep1(i, n) for (ll i = 0; i < (ll)(n); i++)
 #define rep2(i, l, r) for (ll i = (ll)(l); i < (ll)(r); i++)
@@ -30,7 +29,7 @@ using mint = modint998244353;
 
 #define rrep1(i, n) for (ll i = (ll)(n) - 1; i >= 0; i--)
 #define rrep2(i, r, l) for (ll i = (ll)(r); i > (ll)(l); i--)
-#define rrep3(i, r, l, s) for (ll i = (ll)(r); i > (ll)(l); i -= (ll)(s))
+#define rrep3(i, r, l, s) for (ll i = (ll)(r); i > (ll)(l); i += (ll)(s))
 #define rrep(...) OVERLOAD4(__VA_ARGS__, rrep3, rrep2, rrep1)(__VA_ARGS__)
 
 #define ALL(x) (x).begin(), (x).end()
@@ -40,27 +39,40 @@ using mint = modint998244353;
 template<int m> std::istream &operator>>(std::istream &is, static_modint<m> &v) { long long x; is >> x; v = x; return is; }
 template<int m> std::ostream &operator<<(std::ostream &os, const static_modint<m> &v) { return os << v.val(); }
 
-// pair の出力
-template<class T, class U> std::ostream& operator<<(std::ostream& os, const std::pair<T, U>& p) { return os << "{" << p.first << ", " << p.second << "}"; }
+// pair / tuple の入出力 (空白区切り)
+template<class T, class U> std::istream& operator>>(std::istream& is, std::pair<T, U>& p) { return is >> p.first >> p.second; }
+template<class T, class U> std::ostream& operator<<(std::ostream& os, const std::pair<T, U>& p) { return os << p.first << " " << p.second; }
 
-// vector / deque / array の出力 (空白区切り)
-template<typename T> std::istream &operator>>(std::istream &is, vc<T> &v) { for (T &in : v) is >> in; return is; }
-template<typename T> std::ostream &operator<<(std::ostream &os, const vc<T> &v) { rep(i, v.size()) os << v[i] << (i + 1 == (ll)v.size() ? "" : " "); return os; }
+template<class... Args> std::istream& operator>>(std::istream& is, std::tuple<Args...>& t) {
+    std::apply([&](auto&... args) { ((is >> args), ...); }, t);
+    return is;
+}
+template<class... Args> std::ostream& operator<<(std::ostream& os, const std::tuple<Args...>& t) {
+    std::apply([&](const auto&... args) {
+        size_t n = 0;
+        ((os << args << (++n != sizeof...(Args) ? " " : "")), ...);
+    }, t);
+    return os;
+}
+
+// vector / deque / array の入出力 (空白区切り)
+template<typename T> std::istream &operator>>(std::istream &is, vector<T> &v) { for (T &in : v) is >> in; return is; }
+template<typename T> std::ostream &operator<<(std::ostream &os, const vector<T> &v) { rep(i, v.size()) os << v[i] << (i + 1 == (ll)v.size() ? "" : " "); return os; }
 template<typename T> std::ostream &operator<<(std::ostream &os, const std::deque<T> &v) { rep(i, v.size()) os << v[i] << (i + 1 == (ll)v.size() ? "" : " "); return os; }
 
 template<typename T, size_t N> std::istream &operator>>(std::istream &is, std::array<T, N> &arr) { for (T &in : arr) is >> in; return is; }
 template<typename T, size_t N> std::ostream &operator<<(std::ostream &os, const std::array<T, N> &arr) { rep(i, N) os << arr[i] << (i + 1 == (ll)N ? "" : " "); return os; }
 
-// set / multiset / unordered_set の出力 ({a, b, c} 形式)
-template<typename T> std::ostream &operator<<(std::ostream &os, const std::set<T> &st) { os << "{"; auto it = st.begin(); while (it != st.end()) { os << *it; if (++it != st.end()) os << ", "; } return os << "}"; }
-template<typename T> std::ostream &operator<<(std::ostream &os, const std::multiset<T> &st) { os << "{"; auto it = st.begin(); while (it != st.end()) { os << *it; if (++it != st.end()) os << ", "; } return os << "}"; }
-template<typename T> std::ostream &operator<<(std::ostream &os, const std::unordered_set<T> &st) { os << "{"; auto it = st.begin(); while (it != st.end()) { os << *it; if (++it != st.end()) os << ", "; } return os << "}"; }
+// set / multiset / unordered_set の出力 (空白区切り)
+template<typename T> std::ostream &operator<<(std::ostream &os, const std::set<T> &st) { auto it = st.begin(); while (it != st.end()) { os << *it; if (++it != st.end()) os << " "; } return os; }
+template<typename T> std::ostream &operator<<(std::ostream &os, const std::multiset<T> &st) { auto it = st.begin(); while (it != st.end()) { os << *it; if (++it != st.end()) os << " "; } return os; }
+template<typename T> std::ostream &operator<<(std::ostream &os, const std::unordered_set<T> &st) { auto it = st.begin(); while (it != st.end()) { os << *it; if (++it != st.end()) os << " "; } return os; }
 
 // map / unordered_map の出力 ({k1: v1, k2: v2} 形式)
 template<typename K, typename V> std::ostream &operator<<(std::ostream &os, const std::map<K, V> &mp) { os << "{"; auto it = mp.begin(); while (it != mp.end()) { os << it->first << ": " << it->second; if (++it != mp.end()) os << ", "; } return os << "}"; }
 template<typename K, typename V> std::ostream &operator<<(std::ostream &os, const std::unordered_map<K, V> &mp) { os << "{"; auto it = mp.begin(); while (it != mp.end()) { os << it->first << ": " << it->second; if (++it != mp.end()) os << ", "; } return os << "}"; }
 
-// priority_queue の出力（値渡しでコピーして取り出しながら出力）
+// priority_queue の出力
 template<typename T, typename Container, typename Compare>
 std::ostream &operator<<(std::ostream &os, std::priority_queue<T, Container, Compare> pq) {
     os << "["; while (!pq.empty()) { os << pq.top(); pq.pop(); if (!pq.empty()) os << ", "; } return os << "]";
@@ -71,20 +83,11 @@ template<class Head, class... Tail> inline void scan(Head& head, Tail&... tail) 
 #define LL(...) ll __VA_ARGS__; scan(__VA_ARGS__)
 #define STR(...) str __VA_ARGS__; scan(__VA_ARGS__)
 
-// --- 型変換 ---
-inline int si(char c) { return c - '0'; } inline int si(const str& s) { return stoi(s); }
-inline ll cll(char c) { return c - '0'; } inline ll cll(const str& s) { return stoll(s); }
-inline char sc(ll n) { return '0' + n; } inline char sc(const str& s) { return s[0]; }
-inline str ss(ll n) { return to_string(n); } inline str ss(char c) { return str(1, c); }
-
 // --- 便利マクロ・関数 ---
-#define Yes cout << "Yes\n"
-#define No cout << "No\n"
 #define ret return 0
 #define nl "\n"
 #define pb push_back
 #define pf() pop_front()
-#define mp make_pair
 #define fir first
 #define sec second
 
@@ -103,12 +106,12 @@ constexpr bool IN(T1 h, T2 y, T3 w, T4 x) { return 0 <= y && y < h && 0 <= x && 
 // --- 全列挙ヘルパー (順列 & 組み合わせ) ---
 // n 個から k 個選んで並べる順列全列挙 (k を省略すると全要素 n! 通り)
 template <typename T>
-vc<vc<T>> permutations(vc<T> v, ll k = -1) {
+vector<vector<T>> permutations(vector<T> v, ll k = -1) {
     if (k == -1) k = v.size();
     sort(ALL(v));
-    vc<vc<T>> res;
-    vc<bool> used(v.size(), false);
-    vc<T> buf;
+    vector<vector<T>> res;
+    vector<bool> used(v.size(), false);
+    vector<T> buf;
     auto dfs = [&](auto self) -> void {
         if ((ll)buf.size() == k) { res.pb(buf); return; }
         rep(i, v.size()) {
@@ -126,10 +129,10 @@ vc<vc<T>> permutations(vc<T> v, ll k = -1) {
 
 // n 個から k 個選ぶ組み合わせ（コンビネーション）全列挙
 template <typename T>
-vc<vc<T>> combinations(vc<T> v, ll k) {
+vector<vector<T>> combinations(vector<T> v, ll k) {
     sort(ALL(v));
-    vc<vc<T>> res;
-    vc<T> buf;
+    vector<vector<T>> res;
+    vector<T> buf;
     auto dfs = [&](auto self, ll idx) -> void {
         if ((ll)buf.size() == k) { res.pb(buf); return; }
         if (idx == (ll)v.size()) return;
@@ -141,9 +144,6 @@ vc<vc<T>> combinations(vc<T> v, ll k) {
     dfs(dfs, 0);
     return res;
 }
-
-template<class T, class U> auto ifel(bool cond, T t, U f) { return cond ? t : f; }
-void YES(bool cond) { cout << (cond ? "Yes\n" : "No\n"); }
 
 template<typename T> T MAX(const vector<T>& v) { return *max_element(v.begin(), v.end()); }
 template<typename T, size_t N> T MAX(const std::array<T, N>& arr) { return *max_element(arr.begin(), arr.end()); }
@@ -161,9 +161,6 @@ template<typename T> typename T::value_type& py_at(T& v, long long i) { long lon
 template<typename T> const typename T::value_type& py_at(const T& v, long long i) { long long n = v.size(); if (n == 0 || i < -n || i >= n) { std::cerr << "[py_at Error] Out of range! size: " << n << ", index: " << i << std::endl; return v.at(i); } return v[(i % n + n) % n]; }
 
 constexpr bool bit(long long i, long long j) { return (i >> j) & 1; }
-
-template<class T> T vvvc(T v) { return v; }
-template<class T, class... A> auto vvvc(ll n, T v, A... a) { return vector(n, vvvc(v, a...)); }
 template<class S> void mkuni(S& v) { sort(v.begin(), v.end()); v.erase(unique(v.begin(), v.end()), v.end()); }
 
 constexpr ll ipow(ll b, ll e) { ll r = 1; while (e > 0) { if (e & 1) r = (ll)((__int128)r * b); b = (ll)((__int128)b * b); e >>= 1; } return r; }
@@ -242,16 +239,36 @@ struct TreapVector {
     int size() { return cnt(root); }
 };
 
-// --- デバッグ ---
-#define dmp(...) dmpr(cerr, __LINE__, ##__VA_ARGS__)
-#else
-#define dmp(...) void(0)
-#endif
-void dmpr(ostream& os, ll l) { os << endl; }
-template<class T, class... A> void dmpr(ostream& os, ll l, const T& t, const A&... a) { if (l) os << "[L" << l << "] "; os << t << " "; dmpr(os, 0, a...); }
+// --- デバッグ (AtCoderコードテスト対応・変数名&2次元配列自動整形) ---
+template<class T> void dmp_val(ostream& os, const T& x) { os << x; }
+template<class T> void dmp_val(ostream& os, const vector<vector<T>>& v) {
+    os << "\n";
+    rep(i, v.size()) os << "  [" << i << "]: " << v[i] << (i + 1 == (ll)v.size() ? "" : "\n");
+}
+template<class T, size_t N> void dmp_val(ostream& os, const vector<std::array<T, N>>& v) {
+    os << "\n";
+    rep(i, v.size()) os << "  [" << i << "]: " << v[i] << (i + 1 == (ll)v.size() ? "" : "\n");
+}
+
+void dmpr(ostream& os, const char*) { os << endl; }
+template<class T, class... A> void dmpr(ostream& os, const char* names, const T& t, const A&... a) {
+    const char* comma = strchr(names, ',');
+    if (comma) {
+        os.write(names, comma - names) << " = ";
+        dmp_val(os, t);
+        os << " | ";
+        while (*(++comma) == ' ');
+        dmpr(os, comma, a...);
+    } else {
+        os << names << " = ";
+        dmp_val(os, t);
+        os << endl;
+    }
+}
+#define dmp(...) do { cerr << "[L" << __LINE__ << "] "; dmpr(cerr, #__VA_ARGS__, __VA_ARGS__); } while (0)
 
 // --- 定数 ---
-const vc<ll> dx = {1,0,-1,0,1,-1,-1,1}; const vc<ll> dy = {0,1,0,-1,1,-1,1,-1};
+const vector<ll> dx = {1,0,-1,0,1,-1,-1,1}; const vector<ll> dy = {0,1,0,-1,1,-1,1,-1};
 const double pi = 3.14159265358979323846264338;
 constexpr ll INF = 2e18;
 

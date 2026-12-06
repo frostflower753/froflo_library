@@ -11,7 +11,7 @@ using str=string;
 
 #define rrep1(i, n) for (ll i = (ll)(n) - 1; i >= 0; i--)
 #define rrep2(i, r, l) for (ll i = (ll)(r); i > (ll)(l); i--)
-#define rrep3(i, r, l, s) for (ll i = (ll)(r); i > (ll)(l); i -= (ll)(s))
+#define rrep3(i, r, l, s) for (ll i = (ll)(r); i > (ll)(l); i += (ll)(s))
 #define rrep(...) OVERLOAD4(__VA_ARGS__, rrep3, rrep2, rrep1)(__VA_ARGS__)
 
 #define ALL(x) (x).begin(), (x).end()

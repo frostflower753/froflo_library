@@ -51,3 +51,8 @@ ld get_angle(ld x1, ld y1, ld x2, ld y2, ld x3, ld y3) {
     ld cross = abs(ax * by - ay * bx);   // 外積の大きさ
     return atan2(cross, dot);            // ラジアンで返す
 }
+
+//偏角ソート
+auto cmp=[](array<ll,2> &a,array<ll,2> &b){
+    return (a[0]*b[1]-a[1]*b[0]>0);
+};

@@ -1,0 +1,95 @@
+template <class S, S (*op)(S, S), S (*e)()>
+struct PersistentSegTree {
+    struct Node {
+        S val;
+        int l, r;
+    };
+
+    int n;
+    vector<Node> pool;
+
+    PersistentSegTree(int n = 0, int reserve_nodes = 0) : n(n) {
+        if (reserve_nodes > 0) pool.reserve(reserve_nodes);
+        pool.push_back({e(), 0, 0}); // 0番目は単位元ノード（null代わり）
+    }
+
+    int new_node(S val, int l = 0, int r = 0) {
+        int idx = (int)pool.size();
+        pool.push_back({val, l, r});
+        return idx;
+    }
+
+    // 初期配列 v から最初の根を作る（空から始めるなら build 不要で root = 0 を使えばOK！）
+    int build(const vector<S>& v) {
+        n = (int)v.size();
+        auto dfs = [&](auto self, int l, int r) -> int {
+            if (r - l == 1) return new_node(v[l]);
+            int m = (l + r) >> 1;
+            int nl = self(self, l, m);
+            int nr = self(self, m, r);
+            return new_node(op(pool[nl].val, pool[nr].val), nl, nr);
+        };
+        return n == 0 ? 0 : dfs(dfs, 0, n);
+    }
+
+    // バージョン root の p 番目を x に更新し、新しい根を返す
+    int set(int root, int p, S x) {
+        auto dfs = [&](auto self, int t, int l, int r) -> int {
+            if (r - l == 1) return new_node(x);
+            int m = (l + r) >> 1;
+            int nl = pool[t].l, nr = pool[t].r;
+            if (p < m) nl = self(self, nl, l, m);
+            else nr = self(self, nr, m, r);
+            return new_node(op(pool[nl].val, pool[nr].val), nl, nr);
+        };
+        return dfs(dfs, root, 0, n);
+    }
+
+    // バージョン root の p 番目に x を op でマージ（頻度配列の +1 などに便利）
+    int add(int root, int p, S x) {
+        auto dfs = [&](auto self, int t, int l, int r) -> int {
+            if (r - l == 1) return new_node(op(pool[t].val, x));
+            int m = (l + r) >> 1;
+            int nl = pool[t].l, nr = pool[t].r;
+            if (p < m) nl = self(self, nl, l, m);
+            else nr = self(self, nr, m, r);
+            return new_node(op(pool[nl].val, pool[nr].val), nl, nr);
+        };
+        return dfs(dfs, root, 0, n);
+    }
+
+    // バージョン root の区間 [ql, qr) の総積
+    S prod(int root, int ql, int qr) const {
+        auto dfs = [&](auto self, int t, int l, int r) -> S {
+            if (t == 0 || qr <= l || r <= ql) return e();
+            if (ql <= l && r <= qr) return pool[t].val;
+            int m = (l + r) >> 1;
+            return op(self(self, pool[t].l, l, m), self(self, pool[t].r, m, r));
+        };
+        return dfs(dfs, root, 0, n);
+    }
+
+    // バージョン root の 1点 p の値
+    S get(int root, int p) const {
+        int t = root, l = 0, r = n;
+        while (r - l > 1 && t != 0) {
+            int m = (l + r) >> 1;
+            if (p < m) { t = pool[t].l; r = m; }
+            else { t = pool[t].r; l = m; }
+        }
+        return pool[t].val;
+    }
+
+    // base の区間 [ql, qr) を src の同じ区間で上書きした新しい根を返す（4.4節）
+    int copy(int base, int src, int ql, int qr) {
+        auto dfs = [&](auto self, int tb, int ts, int l, int r) -> int {
+            if (qr <= l || r <= ql || tb == ts) return tb;
+            if (ql <= l && r <= qr) return ts;
+            int m = (l + r) >> 1;
+            int nl = self(self, pool[tb].l, pool[ts].l, l, m);
+            int nr = self(self, pool[tb].r, pool[ts].r, m, r);
+            return new_node(op(pool[nl].val, pool[nr].val), nl, nr);
+        };
+        return dfs(dfs, base, src, 0, n);
+    }
+};

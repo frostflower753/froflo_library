@@ -111,48 +111,58 @@ combinations(v, k)    // v から k 個選ぶ組み合わせ全列挙
 - cp.size()        : 圧縮後の種類数（ユニークな要素数）を返す O(1)
 
 ■ HLD (重軽分解 / Heavy-Light Decomposition + lazy_segtree 内蔵)
-  木上のパスクエリ・部分木クエリ・LCA・距離をまとめて処理する頂点ベース木ライブラリ。
+  木上のパス・部分木クエリ（頂点/辺の両対応）・LCA・距離を処理するオールインワン木ライブラリ。
   ※ 根は常に 0 固定（0-indexed）。
-  ※ 演算を変えたいときは、構造体最上部の op / e / mapping / composition / id を書き換える。
-  ※ 辺重み問題では、hld.child(u, v) で深い方の頂点に値をセットして処理する。
+  ※ set / クエリは必ず build() の後に呼ぶこと！
+  ※ 演算を変えるときは構造体最上部の op / e / mapping を書き換える。
+     （min / max のときも op の第2要素は a[1] + b[1] のまま残し、mapping を x[0] + f に変える）
 
 【構築・基本情報】
-- HLD hld(N)               : N 頂点の木を初期化
-- hld.add_edge(u, v)       : 無向辺 (u, v) を追加
-- hld.build()              : 頂点 0 を根として分解を実行（初期値 0）O(N)
-- hld.build(w)             : 各頂点の初期重み配列 w を渡して構築 O(N)
-- hld.in[v], hld.out[v]    : 部分木 v に対応する半開区間 [in[v], out[v])
-- hld.par[v], hld.dep[v]   : 頂点 v の親と深さ（根 0 の親は -1、深さは 0）
+- HLD hld(N)                    : N 頂点の木を初期化
+- hld.add_edge(u, v)            : 無向辺 (u, v) を追加
+- hld.build()                   : 頂点 0 を根として構築（全頂点の初期値 0）O(N)
+- hld.build(w)                  : 初期重み配列 w を渡して構築 O(N)
+- hld.in[v], hld.out[v]         : 部分木 v の半開区間 [in[v], out[v])
+- hld.par[v], hld.dep[v]        : 頂点 v の親と深さ（根 0 の親は -1、深さは 0）
 
-【更新クエリ（1点・パス・部分木）】
-- hld.set(v, x)            : 頂点 v の値を x に上書き O(log N)
-- hld.point_add(v, x)      : 頂点 v の1点だけに +x 加算 O(log N)
-- hld.path_add(u, v, x)    : パス u-v 上の全頂点に +x 加算 O(log^2 N)
-- hld.subtree_add(v, x)    : 頂点 v の部分木内の全頂点に +x 加算 O(log N)
+【1点操作（辺の場合は v に hld.child(u, v) を渡す）】
+- hld.set(v, x)                 : 頂点 v の値を x に上書き O(log N)
+- hld.point_add(v, x)           : 頂点 v の1点だけに +x 加算 O(log N)
+- hld.get(v)                    : 頂点 v の現在の値を取得 O(log N)
 
-【取得クエリ（1点・パス・部分木）】
-- hld.get(v)               : 頂点 v の現在の値を取得 O(log N)
-- hld.path_query(u, v)     : パス u-v 上の全頂点の集計値を取得 O(log^2 N)
-- hld.subtree_query(v)     : 頂点 v の部分木内の全頂点の集計値を取得 O(log N)
+【頂点クエリ（LCA や部分木の根 v 自身を含む）】
+- hld.path_add(u, v, x)         : パス u-v 上の全頂点に +x 加算 O(log^2 N)
+- hld.path_query(u, v)          : パス u-v 上の全頂点の集計値を取得 O(log^2 N)
+- hld.subtree_add(v, x)         : 部分木 v 内の全頂点に +x 加算 O(log N)
+- hld.subtree_query(v)          : 部分木 v 内の全頂点の集計値を取得 O(log N)
+
+【辺クエリ（辺の重みは深い方の頂点に格納。LCA・部分木の根自身を自動除外）】
+- hld.edge_path_add(u, v, x)    : パス u-v 上の全辺に +x 加算 O(log^2 N)
+- hld.edge_path_query(u, v)     : パス u-v 上の全辺の集計値を取得 O(log^2 N)
+                                  ※ u == v のときは単位元 e()[0] が返るので注意
+- hld.edge_subtree_add(v, x)    : 部分木 v 内の全辺に +x 加算 O(log N)
+- hld.edge_subtree_query(v)     : 部分木 v 内の全辺の集計値を取得 O(log N)
 
 【木の基本情報・便利ヘルパー】
-- hld.lca(u, v)            : 2頂点 u, v の最小共通祖先 (LCA) を取得 O(log N)
-- hld.dist(u, v)           : 2頂点 u, v 間の距離（辺の本数）を取得 O(log N)
-- hld.child(u, v)          : 辺 (u, v) のうち深い方（子側）の頂点番号を取得 O(1)
+- hld.lca(u, v)                 : 2頂点 u, v の最小共通祖先 (LCA) O(log N)
+- hld.dist(u, v)                : 2頂点 u, v 間の距離（辺の本数）O(log N)
+- hld.child(u, v)               : 辺 (u, v) のうち深い方（子側）の頂点番号 O(1)
 
 【使用例】
-// 1. 頂点重み問題（構築・更新・取得）
+// 1. 頂点重み問題
 HLD hld(N);
 for (auto [u, v] : edges) hld.add_edge(u, v);
-hld.build(w);                    // 初期重み w をセットして構築
-hld.path_add(u, v, x);           // パス加算
-hld.subtree_add(v, x);           // 部分木加算
-ll ans = hld.path_query(u, v);   // パス集計
+hld.build(w);
+hld.path_add(u, v, x);
+ll ans = hld.path_query(u, v);
 
-// 2. 辺重み問題（深い方の頂点に重みを割り当てる）
-hld.build();                                      // 先に親子関係を確定
-hld.set(hld.child(u, v), w);                      // 辺 (u, v) に重み w をセット
-ll ans = hld.path_query(u, v) - hld.get(hld.lca(u, v)); // sum の場合は LCA 分を引く
+// 2. 辺重み問題（sum でも min / max でも同じ書き方で OK）
+HLD hld(N);
+for (auto [u, v, w] : edges) hld.add_edge(u, v);
+hld.build();                                 // 先に構築して親子関係を確定
+for (auto [u, v, w] : edges) hld.set(hld.child(u, v), w);
+hld.edge_path_add(u, v, x);                  // LCA を除いた全辺に +x
+ll ans = hld.edge_path_query(u, v);          // LCA を除いた全辺を集計（u == v は別途判定）
 
 ================================================================================
 */

@@ -145,8 +145,12 @@ combinations(v, k)    // v から k 個選ぶ組み合わせ全列挙
 
 【木の基本情報・便利ヘルパー】
 - hld.lca(u, v)                 : 2頂点 u, v の最小共通祖先 (LCA) O(log N)
+- hld.size(v)                   : vの部分木の頂点数
+- hld.is_ancestor(u,v)          : uがvの祖先かどうか
+- hld.depth(v)                  : 頂点vの深さ
 - hld.dist(u, v)                : 2頂点 u, v 間の距離（辺の本数）O(log N)
 - hld.child(u, v)               : 辺 (u, v) のうち深い方（子側）の頂点番号 O(1)
+- hld.parent(v)                 : 頂点vの親
 
 【使用例】
 // 1. 頂点重み問題

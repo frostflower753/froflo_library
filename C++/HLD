@@ -1,0 +1,120 @@
+struct HLD {
+    int n;
+    vector<vector<int>> g;
+    vector<int> sz, in, out, head, rev, par, dep;
+
+    HLD(int n) : n(n), g(n), sz(n), in(n), out(n), head(n), rev(n), par(n, -1), dep(n, 0) {}
+
+    void add_edge(int u, int v) {
+        g[u].pb(v);
+        g[v].pb(u);
+    }
+
+    void build(int root = 0) {
+        dfs_sz(root, -1);
+        int tim = 0;
+        head[root] = root;
+        dfs_hld(root, -1, tim);
+    }
+
+    void dfs_sz(int v, int p) {
+        par[v] = p;
+        sz[v] = 1;
+        if (!g[v].empty() && g[v][0] == p) swap(g[v][0], g[v].back());
+        for (int& to : g[v]) {
+            if (to == p) continue;
+            dep[to] = dep[v] + 1;
+            dfs_sz(to, v);
+            sz[v] += sz[to];
+            // 一番大きい子を先頭 g[v][0] に持ってくる
+            if (sz[to] > sz[g[v][0]]) swap(to, g[v][0]);
+        }
+    }
+
+    void dfs_hld(int v, int p, int& tim) {
+        in[v] = tim++;
+        rev[in[v]] = v;
+        for (int to : g[v]) {
+            if (to == p) continue;
+            head[to] = (to == g[v][0] ? head[v] : to);
+            dfs_hld(to, v, tim);
+        }
+        out[v] = tim;
+    }
+
+    // 1. LCA（最小共通祖先）: O(log N)
+    int lca(int u, int v) const {
+        while (true) {
+            if (in[u] > in[v]) swap(u, v);
+            if (head[u] == head[v]) return u;
+            v = par[head[v]];
+        }
+    }
+
+    // 2. 2頂点間の距離（辺の本数）: O(log N)
+    int dist(int u, int v) const {
+        return dep[u] + dep[v] - 2 * dep[lca(u, v)];
+    }
+
+    // 3. v の k 個上の祖先（存在しなければ -1）: O(log N)
+    int la(int v, int k) const {
+        if (dep[v] < k) return -1;
+        while (true) {
+            int u = head[v];
+            if (in[v] - k >= in[u]) return rev[in[v] - k];
+            k -= in[v] - in[u] + 1;
+            v = par[u];
+        }
+    }
+
+    // 4. u から v へ向かって k 歩進んだ頂点（存在しなければ -1）: O(log N)
+    int jump(int u, int v, int k) const {
+        int w = lca(u, v);
+        int d1 = dep[u] - dep[w];
+        if (k <= d1) return la(u, k);
+        int d2 = dep[v] - dep[w];
+        if (k <= d1 + d2) return la(v, d1 + d2 - k);
+        return -1;
+    }
+
+    // 5. パス [u, v] を半開区間 [l, r) の列に分解して関数 f(l, r) を適用（可換用）
+    // edge = true のとき辺クエリ（LCA自身を除く）、false のとき頂点クエリ
+    template <class F>
+    void path_query(int u, int v, bool edge, const F& f) const {
+        while (true) {
+            if (in[u] > in[v]) swap(u, v);
+            if (head[u] == head[v]) break;
+            f(in[head[v]], in[v] + 1);
+            v = par[head[v]];
+        }
+        f(in[u] + (edge ? 1 : 0), in[v] + 1);
+    }
+
+    // 6. パス [u, v] を「向き（u → v の順）」を保ったまま分解（非可換・行列積など用）
+    // 各区間は {l, r} で、l <= r なら左から右、l > r なら右から左を表す
+    vector<pair<int, int>> ordered_path(int u, int v, bool edge = false) const {
+        vector<pair<int, int>> up, down;
+        while (head[u] != head[v]) {
+            if (in[u] > in[v]) {
+                up.pb({in[u] + 1, in[head[u]]}); // 逆向き（下から上へ）
+                u = par[head[u]];
+            } else {
+                down.pb({in[head[v]], in[v] + 1}); // 正向き（上から下へ）
+                v = par[head[v]];
+            }
+        }
+        if (in[u] > in[v]) {
+            up.pb({in[u] + 1, in[v] + (edge ? 1 : 0)});
+        } else {
+            down.pb({in[u] + (edge ? 1 : 0), in[v] + 1});
+        }
+        reverse(ALL(down));
+        up.insert(up.end(), ALL(down));
+        return up;
+    }
+
+    // 7. 部分木 v に対応する半開区間 [l, r)
+    pair<int, int> subtree(int v, bool edge = false) const {
+        return {in[v] + (edge ? 1 : 0), out[v]};
+    }
+};

@@ -1,0 +1,107 @@
+struct Rerooting {
+    struct Edge {
+        ll to;
+        ll cost;     // u -> to のコスト
+        ll rev_cost; // to -> u のコスト
+    };
+
+    // ====================================================
+    // 1. モノイド・遷移の設定エリア（問題に応じてここを書き換える）
+    //    デフォルト: 辺重み付き木の各頂点からの最遠距離
+    // ====================================================
+    using S = ll;
+
+    static S op(S a, S b) {
+        return max(a, b);
+    }
+
+    static S e() {
+        return 0;
+    }
+
+    // 頂点 v 自身の初期値（メンバ変数 w[v] なども自由に使える）
+    S self_val(ll v) {
+        return 0;
+        // 頂点に重みがある問題なら: return w[v];
+    }
+
+    // 頂点 u 側で集約した値 x を、辺 (u -> edge.to) を通して渡す変換
+    // edge.cost     : u -> edge.to 方向のコスト
+    // edge.rev_cost : edge.to -> u 方向のコスト
+    S to_parent(S x, ll u, const Edge& edge) {
+        return x + edge.cost;
+    }
+
+    // ====================================================
+    // 2. 内部データ構造・構築
+    // ====================================================
+    ll n;
+    vector<vector<Edge>> g;
+    vector<ll> w;
+    vector<S> down, ans;
+
+    Rerooting(ll n) : n(n), g(n), w(n, 0), down(n, e()), ans(n, e()) {}
+    Rerooting(ll n, const vector<ll>& w) : n(n), g(n), w(w), down(n, e()), ans(n, e()) {}
+
+    // 無向辺を追加（重みなしなら cost = 1 扱い）
+    void add_edge(ll u, ll v, ll cost = 1) {
+        g[u].push_back({v, cost, cost});
+        g[v].push_back({u, cost, cost});
+    }
+
+    // 有向辺（向きによってコストが異なる問題用）を追加
+    // u -> v 方向のコストが forward_cost、v -> u 方向のコストが backward_cost
+    void add_directed_edge(ll u, ll v, ll forward_cost, ll backward_cost) {
+        g[u].push_back({v, forward_cost, backward_cost});
+        g[v].push_back({u, backward_cost, forward_cost});
+    }
+
+    vector<S> solve() {
+        dfs1(0, -1);
+        dfs2(0, -1, e());
+        return ans;
+    }
+
+private:
+    void dfs1(ll v, ll p) {
+        S res = self_val(v);
+        for (const auto& edge : g[v]) {
+            if (edge.to == p) {
+                continue;
+            }
+            dfs1(edge.to, v);
+            // edge.to -> v へ情報を渡すので、向きを反転させた Edge を渡す
+            Edge e_up = {v, edge.rev_cost, edge.cost};
+            res = op(res, to_parent(down[edge.to], edge.to, e_up));
+        }
+        down[v] = res;
+    }
+
+    void dfs2(ll v, ll p, S from_parent) {
+        ll m = g[v].size();
+        vector<S> vals(m + 1);
+        for (ll i = 0; i < m; i++) {
+            const auto& edge = g[v][i];
+            if (edge.to == p) {
+                vals[i] = from_parent;
+            } else {
+                Edge e_up = {v, edge.rev_cost, edge.cost};
+                vals[i] = to_parent(down[edge.to], edge.to, e_up);
+            }
+        }
+        vals[m] = self_val(v);
+
+        atcoder::segtree<S, op, e> seg(vals);
+        ans[v] = seg.all_prod();
+
+        for (ll i = 0; i < m; i++) {
+            const auto& edge = g[v][i];
+            if (edge.to == p) {
+                continue;
+            }
+            S without_i = op(seg.prod(0, i), seg.prod(i + 1, m + 1));
+            // v -> edge.to へ情報を渡すので、edge をそのまま渡す
+            dfs2(edge.to, v, to_parent(without_i, v, edge));
+        }
+    }
+};

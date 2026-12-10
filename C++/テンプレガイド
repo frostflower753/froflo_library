@@ -110,5 +110,47 @@ combinations(v, k)    // v から k 個選ぶ組み合わせ全列挙
 - cp[id]           : 圧縮後インデックス id から元の値を復元する O(1)
 - cp.size()        : 圧縮後の種類数（ユニークな要素数）を返す O(1)
 
+■ HLD (重軽分解 / Heavy-Light Decomposition)
+  木上のパス・部分木・LCA・K歩移動をすべて高速に処理する万能木ライブラリ。
+  ※ セグ木と組み合わせる際は、必ず「hld.in[v]」の位置に値をセットすること！
+  ※ 辺クエリの際は、辺 (u, v) の重みを「深い方の頂点 (dep[u] > dep[v] ? u : v)」に持たせ、edge = true を渡す。
+
+【構築・基本情報】
+- HLD hld(N)               : N 頂点の木を初期化
+- hld.add_edge(u, v)       : 無向辺 (u, v) を追加
+- hld.build(root = 0)      : root を根として分解を実行 O(N)
+- hld.in[v], hld.out[v]    : 部分木 v に対応する半開区間 [in[v], out[v])
+- hld.rev[i]               : オイラーツアー順で i 番目の頂点番号 (rev[in[v]] == v)
+- hld.par[v], hld.dep[v]   : 頂点 v の親と深さ (根の親は -1、深さは 0)
+
+【木上の基本操作・移動】
+- hld.lca(u, v)            : 2頂点 u, v の最小共通祖先 (LCA) を取得 O(log N)
+- hld.dist(u, v)           : 2頂点 u, v 間の距離 (辺の本数) を取得 O(log N)
+- hld.la(v, k)             : 頂点 v から k 個上の祖先を取得 (存在しなければ -1) O(log N)
+- hld.jump(u, v, k)        : 頂点 u から v へ k 歩進んだ頂点を取得 (存在しなければ -1) O(log N)
+
+【クエリ分解 (セグ木・遅延セグ木と連携)】
+- hld.subtree(v, edge)     : 部分木 v の半開区間 {l, r} を取得 (edge=true で根 v 自身を除外) O(1)
+- hld.path_query(u, v, edge, f)
+    : パス [u, v] を最大 O(log N) 個の半開区間 [l, r) に分解して関数 f(l, r) を実行 O(log^2 N)
+      (可換な演算: 和, max, min, XOR, 区間加算・区間変更など向け)
+- hld.ordered_path(u, v, edge)
+    : パス [u, v] を「u → v の向き」を保ったまま半開区間 {l, r} の列に分解 O(log N)
+      ※ l <= r なら正向き [l, r)、l > r なら逆向き [r, l) を表す
+      (非可換な演算: 1次関数合成, 行列積, 文字列ハッシュなど向け)
+
+【使用例 (ACL segtree との連携)】
+// 1. 頂点重みの初期化・更新・パスクエリ (edge = false)
+segtree<S, op, e> seg(N);
+rep(v, N) seg.set(hld.in[v], a[v]);
+seg.set(hld.in[v], new_val);
+S ans = e();
+hld.path_query(u, v, false, [&](int l, int r) { ans = op(ans, seg.prod(l, r)); });
+
+// 2. 辺重みの初期化・更新・パスクエリ (edge = true)
+int child = (hld.dep[u] > hld.dep[v] ? u : v);
+seg.set(hld.in[child], w);
+S ans = e();
+hld.path_query(u, v, true, [&](int l, int r) { ans = op(ans, seg.prod(l, r)); });
 ================================================================================
 */

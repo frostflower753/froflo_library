@@ -1,120 +1,201 @@
 struct HLD {
+    // ====================================================
+    // 1. 遅延セグメント木の設定エリア（問題に応じてここを書き換える）
+    //    デフォルト: 区間加算 (+x) / 区間和 (sum)
+    // ====================================================
+    using S = array<ll, 2>; // {集計値, 区間の長さ}
+    using F = ll;           // 加算する値
+
+    static S op(S a, S b) {
+        return {a[0] + b[0], a[1] + b[1]};
+        // max に変える場合: return {max(a[0], b[0]), 0};
+        // min に変える場合: return {min(a[0], b[0]), 0};
+    }
+
+    static S e() {
+        return {0, 0};
+        // max に変える場合: return {-(1LL << 60), 0};
+        // min に変える場合: return {(1LL << 60), 0};
+    }
+
+    static S mapping(F f, S x) {
+        return {x[0] + f * x[1], x[1]};
+    }
+
+    static F composition(F f, F g) {
+        return f + g;
+    }
+
+    static F id() {
+        return 0;
+    }
+
+    // ====================================================
+    // 2. 内部データ構造
+    // ====================================================
     int n;
     vector<vector<int>> g;
-    vector<int> sz, in, out, head, rev, par, dep;
+    vector<int> sz, in, out, head, par, dep;
+    atcoder::lazy_segtree<S, op, e, F, mapping, composition, id> seg;
 
-    HLD(int n) : n(n), g(n), sz(n), in(n), out(n), head(n), rev(n), par(n, -1), dep(n, 0) {}
+    HLD(int n) : n(n), g(n), sz(n, 0), in(n, 0), out(n, 0), head(n, 0), par(n, -1), dep(n, 0) {}
 
+    // 無向辺を追加 (0-indexed)
     void add_edge(int u, int v) {
-        g[u].pb(v);
-        g[v].pb(u);
+        g[u].push_back(v);
+        g[v].push_back(u);
     }
 
-    void build(int root = 0) {
-        dfs_sz(root, -1);
-        int tim = 0;
-        head[root] = root;
-        dfs_hld(root, -1, tim);
+    // 構築（重みなし・初期値 0）
+    void build() {
+        vector<ll> w(n, 0);
+        build(w);
     }
 
-    void dfs_sz(int v, int p) {
-        par[v] = p;
-        sz[v] = 1;
-        if (!g[v].empty() && g[v][0] == p) swap(g[v][0], g[v].back());
-        for (int& to : g[v]) {
-            if (to == p) continue;
-            dep[to] = dep[v] + 1;
-            dfs_sz(to, v);
-            sz[v] += sz[to];
-            // 一番大きい子を先頭 g[v][0] に持ってくる
-            if (sz[to] > sz[g[v][0]]) swap(to, g[v][0]);
+    // 構築（各頂点の初期重み配列 w を渡して O(N) で一括構築）
+    void build(const vector<ll>& w) {
+        dfs_sz(0, -1, 0);
+        int timer = 0;
+        dfs_hld(0, -1, 0, timer);
+
+        vector<S> init_data(n);
+        for (int v = 0; v < n; v++) {
+            init_data[in[v]] = {w[v], 1};
         }
+        seg = atcoder::lazy_segtree<S, op, e, F, mapping, composition, id>(init_data);
     }
 
-    void dfs_hld(int v, int p, int& tim) {
-        in[v] = tim++;
-        rev[in[v]] = v;
-        for (int to : g[v]) {
-            if (to == p) continue;
-            head[to] = (to == g[v][0] ? head[v] : to);
-            dfs_hld(to, v, tim);
-        }
-        out[v] = tim;
+    // ====================================================
+    // 3. 更新クエリ系
+    // ====================================================
+    // 頂点 v の値を x に上書き
+    void set(int v, ll x) {
+        seg.set(in[v], {x, 1});
     }
 
-    // 1. LCA（最小共通祖先）: O(log N)
-    int lca(int u, int v) const {
-        while (true) {
-            if (in[u] > in[v]) swap(u, v);
-            if (head[u] == head[v]) return u;
-            v = par[head[v]];
-        }
+    // 頂点 v の1点だけに +x 加算
+    void point_add(int v, ll x) {
+        seg.apply(in[v], x);
     }
 
-    // 2. 2頂点間の距離（辺の本数）: O(log N)
-    int dist(int u, int v) const {
-        return dep[u] + dep[v] - 2 * dep[lca(u, v)];
-    }
-
-    // 3. v の k 個上の祖先（存在しなければ -1）: O(log N)
-    int la(int v, int k) const {
-        if (dep[v] < k) return -1;
-        while (true) {
-            int u = head[v];
-            if (in[v] - k >= in[u]) return rev[in[v] - k];
-            k -= in[v] - in[u] + 1;
-            v = par[u];
-        }
-    }
-
-    // 4. u から v へ向かって k 歩進んだ頂点（存在しなければ -1）: O(log N)
-    int jump(int u, int v, int k) const {
-        int w = lca(u, v);
-        int d1 = dep[u] - dep[w];
-        if (k <= d1) return la(u, k);
-        int d2 = dep[v] - dep[w];
-        if (k <= d1 + d2) return la(v, d1 + d2 - k);
-        return -1;
-    }
-
-    // 5. パス [u, v] を半開区間 [l, r) の列に分解して関数 f(l, r) を適用（可換用）
-    // edge = true のとき辺クエリ（LCA自身を除く）、false のとき頂点クエリ
-    template <class F>
-    void path_query(int u, int v, bool edge, const F& f) const {
-        while (true) {
-            if (in[u] > in[v]) swap(u, v);
-            if (head[u] == head[v]) break;
-            f(in[head[v]], in[v] + 1);
-            v = par[head[v]];
-        }
-        f(in[u] + (edge ? 1 : 0), in[v] + 1);
-    }
-
-    // 6. パス [u, v] を「向き（u → v の順）」を保ったまま分解（非可換・行列積など用）
-    // 各区間は {l, r} で、l <= r なら左から右、l > r なら右から左を表す
-    vector<pair<int, int>> ordered_path(int u, int v, bool edge = false) const {
-        vector<pair<int, int>> up, down;
+    // パス u-v 上の全頂点に +x 加算
+    void path_add(int u, int v, ll x) {
         while (head[u] != head[v]) {
-            if (in[u] > in[v]) {
-                up.pb({in[u] + 1, in[head[u]]}); // 逆向き（下から上へ）
-                u = par[head[u]];
-            } else {
-                down.pb({in[head[v]], in[v] + 1}); // 正向き（上から下へ）
-                v = par[head[v]];
+            if (dep[head[u]] > dep[head[v]]) {
+                swap(u, v);
+            }
+            seg.apply(in[head[v]], in[v] + 1, x);
+            v = par[head[v]];
+        }
+        if (dep[u] > dep[v]) {
+            swap(u, v);
+        }
+        seg.apply(in[u], in[v] + 1, x);
+    }
+
+    // 頂点 v の部分木内の全頂点に +x 加算
+    void subtree_add(int v, ll x) {
+        seg.apply(in[v], out[v], x);
+    }
+
+    // ====================================================
+    // 4. 取得クエリ系
+    // ====================================================
+    // 頂点 v の現在の値を取得
+    ll get(int v) {
+        return seg.get(in[v])[0];
+    }
+
+    // パス u-v 上の全頂点の集計値を取得
+    ll path_query(int u, int v) {
+        S res = e();
+        while (head[u] != head[v]) {
+            if (dep[head[u]] > dep[head[v]]) {
+                swap(u, v);
+            }
+            res = op(res, seg.prod(in[head[v]], in[v] + 1));
+            v = par[head[v]];
+        }
+        if (dep[u] > dep[v]) {
+            swap(u, v);
+        }
+        res = op(res, seg.prod(in[u], in[v] + 1));
+        return res[0];
+    }
+
+    // 頂点 v の部分木内の全頂点の集計値を取得
+    ll subtree_query(int v) {
+        return seg.prod(in[v], out[v])[0];
+    }
+
+    // ====================================================
+    // 5. 木の基本情報・便利ヘルパー
+    // ====================================================
+    // 2頂点 u, v の最小共通祖先 (LCA)
+    int lca(int u, int v) {
+        while (head[u] != head[v]) {
+            if (dep[head[u]] > dep[head[v]]) {
+                swap(u, v);
+            }
+            v = par[head[v]];
+        }
+        if (dep[u] < dep[v]) {
+            return u;
+        } else {
+            return v;
+        }
+    }
+
+    // 2頂点 u, v 間の距離（辺の本数）
+    int dist(int u, int v) {
+        int c = lca(u, v);
+        return dep[u] + dep[v] - 2 * dep[c];
+    }
+
+    // 辺 (u, v) のうち深い方（子側）の頂点番号を返す（辺重み問題用）
+    int child(int u, int v) {
+        if (dep[u] > dep[v]) {
+            return u;
+        } else {
+            return v;
+        }
+    }
+
+private:
+    void dfs_sz(int v, int p, int d) {
+        sz[v] = 1;
+        par[v] = p;
+        dep[v] = d;
+        int max_sz = 0;
+        for (int i = 0; i < (int)g[v].size(); i++) {
+            int to = g[v][i];
+            if (to == p) {
+                continue;
+            }
+            dfs_sz(to, v, d + 1);
+            sz[v] += sz[to];
+            if (sz[to] > max_sz) {
+                max_sz = sz[to];
+                swap(g[v][0], g[v][i]); // 重い子を先頭に移動
             }
         }
-        if (in[u] > in[v]) {
-            up.pb({in[u] + 1, in[v] + (edge ? 1 : 0)});
-        } else {
-            down.pb({in[u] + (edge ? 1 : 0), in[v] + 1});
-        }
-        reverse(ALL(down));
-        up.insert(up.end(), ALL(down));
-        return up;
     }
 
-    // 7. 部分木 v に対応する半開区間 [l, r)
-    pair<int, int> subtree(int v, bool edge = false) const {
-        return {in[v] + (edge ? 1 : 0), out[v]};
+    void dfs_hld(int v, int p, int h, int& timer) {
+        in[v] = timer;
+        timer++;
+        head[v] = h;
+        for (int i = 0; i < (int)g[v].size(); i++) {
+            int to = g[v][i];
+            if (to == p) {
+                continue;
+            }
+            if (i == 0) {
+                dfs_hld(to, v, h, timer);
+            } else {
+                dfs_hld(to, v, to, timer);
+            }
+        }
+        out[v] = timer;
     }
 };

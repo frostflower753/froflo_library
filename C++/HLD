@@ -196,6 +196,26 @@ struct HLD {
         }
     }
 
+    // 部分木のサイズ
+    int size(int v) {
+        return out[v] - in[v];
+    }
+    
+    // u が v の祖先か
+    bool is_ancestor(int u, int v) {
+        return in[u] <= in[v] && in[v] < out[u];
+    }
+    
+    // 頂点 v の親
+    int parent(int v) {
+        return par[v];
+    }
+    
+    // 頂点 v の深さ
+    int depth(int v) {
+        return dep[v];
+    }
+
 private:
     void dfs_sz(int v, int p, int d) {
         sz[v] = 1;
@@ -232,24 +252,5 @@ private:
             }
         }
         out[v] = timer;
-    }
-    // 部分木のサイズ
-    int size(int v) {
-        return out[v] - in[v];
-    }
-    
-    // u が v の祖先か
-    bool is_ancestor(int u, int v) {
-        return in[u] <= in[v] && in[v] < out[u];
-    }
-    
-    // 頂点 v の親
-    int parent(int v) {
-        return par[v];
-    }
-    
-    // 頂点 v の深さ
-    int depth(int v) {
-        return dep[v];
     }
 };

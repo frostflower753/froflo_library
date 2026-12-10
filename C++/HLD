@@ -2,24 +2,28 @@ struct HLD {
     // ====================================================
     // 1. 遅延セグメント木の設定エリア（問題に応じてここを書き換える）
     //    デフォルト: 区間加算 (+x) / 区間和 (sum)
+    //    ※ min / max に変えるときは op・e・mapping の3箇所を差し替える
     // ====================================================
     using S = array<ll, 2>; // {集計値, 区間の長さ}
     using F = ll;           // 加算する値
 
     static S op(S a, S b) {
         return {a[0] + b[0], a[1] + b[1]};
-        // max に変える場合: return {max(a[0], b[0]), 0};
-        // min に変える場合: return {min(a[0], b[0]), 0};
+        // min に変える場合: return {min(a[0], b[0]), a[1] + b[1]};
+        // max に変える場合: return {max(a[0], b[0]), a[1] + b[1]};
     }
 
     static S e() {
         return {0, 0};
-        // max に変える場合: return {-(1LL << 60), 0};
         // min に変える場合: return {(1LL << 60), 0};
+        // max に変える場合: return {-(1LL << 60), 0};
     }
 
     static S mapping(F f, S x) {
         return {x[0] + f * x[1], x[1]};
+        // min / max に変える場合:
+        // if (x[1] == 0) return x;
+        // return {x[0] + f, x[1]};
     }
 
     static F composition(F f, F g) {
@@ -31,7 +35,7 @@ struct HLD {
     }
 
     // ====================================================
-    // 2. 内部データ構造
+    // 2. 内部データ構造・構築
     // ====================================================
     int n;
     vector<vector<int>> g;
@@ -46,7 +50,7 @@ struct HLD {
         g[v].push_back(u);
     }
 
-    // 構築（重みなし・初期値 0）
+    // 構築（重みなし・初期値 0）※必ずクエリや set より前に呼ぶこと
     void build() {
         vector<ll> w(n, 0);
         build(w);
@@ -66,19 +70,23 @@ struct HLD {
     }
 
     // ====================================================
-    // 3. 更新クエリ系
+    // 3. 1点操作（辺の場合は v に child(u, v) を渡す）
     // ====================================================
-    // 頂点 v の値を x に上書き
     void set(int v, ll x) {
         seg.set(in[v], {x, 1});
     }
 
-    // 頂点 v の1点だけに +x 加算
     void point_add(int v, ll x) {
         seg.apply(in[v], x);
     }
 
-    // パス u-v 上の全頂点に +x 加算
+    ll get(int v) {
+        return seg.get(in[v])[0];
+    }
+
+    // ====================================================
+    // 4. 頂点クエリ（LCA や部分木の根 v 自身を含む）
+    // ====================================================
     void path_add(int u, int v, ll x) {
         while (head[u] != head[v]) {
             if (dep[head[u]] > dep[head[v]]) {
@@ -93,20 +101,6 @@ struct HLD {
         seg.apply(in[u], in[v] + 1, x);
     }
 
-    // 頂点 v の部分木内の全頂点に +x 加算
-    void subtree_add(int v, ll x) {
-        seg.apply(in[v], out[v], x);
-    }
-
-    // ====================================================
-    // 4. 取得クエリ系
-    // ====================================================
-    // 頂点 v の現在の値を取得
-    ll get(int v) {
-        return seg.get(in[v])[0];
-    }
-
-    // パス u-v 上の全頂点の集計値を取得
     ll path_query(int u, int v) {
         S res = e();
         while (head[u] != head[v]) {
@@ -123,15 +117,58 @@ struct HLD {
         return res[0];
     }
 
-    // 頂点 v の部分木内の全頂点の集計値を取得
+    void subtree_add(int v, ll x) {
+        seg.apply(in[v], out[v], x);
+    }
+
     ll subtree_query(int v) {
         return seg.prod(in[v], out[v])[0];
     }
 
     // ====================================================
-    // 5. 木の基本情報・便利ヘルパー
+    // 5. 辺クエリ（LCA や部分木の根 v 自身を除外）
     // ====================================================
-    // 2頂点 u, v の最小共通祖先 (LCA)
+    void edge_path_add(int u, int v, ll x) {
+        while (head[u] != head[v]) {
+            if (dep[head[u]] > dep[head[v]]) {
+                swap(u, v);
+            }
+            seg.apply(in[head[v]], in[v] + 1, x);
+            v = par[head[v]];
+        }
+        if (dep[u] > dep[v]) {
+            swap(u, v);
+        }
+        seg.apply(in[u] + 1, in[v] + 1, x);
+    }
+
+    ll edge_path_query(int u, int v) {
+        S res = e();
+        while (head[u] != head[v]) {
+            if (dep[head[u]] > dep[head[v]]) {
+                swap(u, v);
+            }
+            res = op(res, seg.prod(in[head[v]], in[v] + 1));
+            v = par[head[v]];
+        }
+        if (dep[u] > dep[v]) {
+            swap(u, v);
+        }
+        res = op(res, seg.prod(in[u] + 1, in[v] + 1));
+        return res[0];
+    }
+
+    void edge_subtree_add(int v, ll x) {
+        seg.apply(in[v] + 1, out[v], x);
+    }
+
+    ll edge_subtree_query(int v) {
+        return seg.prod(in[v] + 1, out[v])[0];
+    }
+
+    // ====================================================
+    // 6. 木の基本情報・便利ヘルパー
+    // ====================================================
     int lca(int u, int v) {
         while (head[u] != head[v]) {
             if (dep[head[u]] > dep[head[v]]) {
@@ -146,13 +183,11 @@ struct HLD {
         }
     }
 
-    // 2頂点 u, v 間の距離（辺の本数）
     int dist(int u, int v) {
         int c = lca(u, v);
         return dep[u] + dep[v] - 2 * dep[c];
     }
 
-    // 辺 (u, v) のうち深い方（子側）の頂点番号を返す（辺重み問題用）
     int child(int u, int v) {
         if (dep[u] > dep[v]) {
             return u;
@@ -176,7 +211,7 @@ private:
             sz[v] += sz[to];
             if (sz[to] > max_sz) {
                 max_sz = sz[to];
-                swap(g[v][0], g[v][i]); // 重い子を先頭に移動
+                swap(g[v][0], g[v][i]);
             }
         }
     }

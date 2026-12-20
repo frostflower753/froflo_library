@@ -168,5 +168,29 @@ for (auto [u, v, w] : edges) hld.set(hld.child(u, v), w);
 hld.edge_path_add(u, v, x);                  // LCA を除いた全辺に +x
 ll ans = hld.edge_path_query(u, v);          // LCA を除いた全辺を集計（u == v は別途判定）
 
+
+■ 準備
+Tree t(n);           // 頂点数 n (0〜n-1) の木を作る
+t.add_edge(u, v);    // u と v の間に無向辺を張る
+t.build(root);       // root を根として構築（省略すると 0）
+
+■ データ取得（build() の後に使う）
+t.depth[v]           // 根から v までの深さ（根は 0）  O(1)
+t.sz[v]              // v の部分木サイズ（自分を含む）  O(1)
+t.par[0][v]          // v の親（根は -1）               O(1)
+t.kth_ancestor(v, k) // v の k 個上の祖先（なければ -1） O(log N)
+t.lca(u, v)          // u と v の最小共通祖先           O(log N)
+t.dist(u, v)         // u と v の距離（辺の本数）       O(log N)
+t.centroid()         // 重心を1個返す                   O(N)
+
+■ build() 前でも使える
+t.diameter()         // 直径の長さ                      O(N)
+t.center()           // 中心を1個返す                   O(N)
+
+■ よく使う書き方
+u が v の祖先か      -> t.lca(u, v) == u
+u の子の数（根以外） -> t.g[u].size() - 1
+辺(u,v)を切ったサイズ -> int c = (t.depth[u] > t.depth[v] ? u : v); -> t.sz[c] と n - t.sz[c]
+
 ================================================================================
 */
